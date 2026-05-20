@@ -1,0 +1,193 @@
+================================================================================
+          RASAYI AUTONOMOUS MULTI-AGENT ORCHESTRATION FRAMEWORK
+                ANTIGRAVITY TRACE & ARCHITECTURAL LOG
+                  [MANDATORY HACKATHON DELIVERABLE 6]
+================================================================================
+
+SYSTEM STATUS: ONLINE
+RUN TIME CONTEXT: 2026 Google Antigravity Hackathon (Challenge 2)
+SCENARIO: "Fauri Kaam" (Emergency Dispatch) Workflow
+TRIGGER: Low-literacy Customer Uploads a Multimodal Audio/Video Message
+AUDIO: Code-switched Urdu/English (e.g., "Yaar, kitchen ka pipe phat gaya hai, pani beh raha hai har taraf! Jaldi kisi plumbing wale ko bhejo.")
+
+--------------------------------------------------------------------------------
+1. STATE MACHINE INITIALIZATION & SYSTEM ARCHITECTURE
+--------------------------------------------------------------------------------
+The backend is powered by Python, FastAPI, and a LangGraph StateGraph engine.
+The graph models a deterministic multi-agent state space, transitioning between 
+specialized agents based on state updates.
+
+The State is represented by the following JSON schema:
+{
+  "job_id": "job_98412_fauri",
+  "category": "fauri_kaam",           // Options: fauri_kaam, tasalli_ka_kaam, dihari
+  "media_url": "s3://rasayi-ingest/raw/audio_fauri_984.wav",
+  "transcription": "",
+  "diagnosis": {
+    "primary_fault": "",
+    "required_skills": [],
+    "severity": "",
+    "estimated_material": []
+  },
+  "pricing": {
+    "estimated_hardware_cost_pkr": 0,
+    "fair_labor_cost_pkr": 0,
+    "maximum_budget_pkr": 0
+  },
+  "geospatial": {
+    "customer_coords": [31.5204, 74.3587], // Lahore, Pakistan
+    "geofence_radius_km": 3.0,
+    "active_workers_in_fence": []
+  },
+  "matching": {
+    "matched_worker_id": null,
+    "negotiated_rate_pkr": 0,
+    "status": "pending_negotiation",
+    "call_retry_count": 0
+  },
+  "fallback_status": {
+    "low_confidence_flag": false,
+    "fallback_action_taken": null
+  }
+}
+
+--------------------------------------------------------------------------------
+2. STEP-BY-STEP TRACE: FAURI KAAM STATE ROUTING
+--------------------------------------------------------------------------------
+
+[STEP 2.1] INGESTION WEBHOOK (FASTAPI ENTRYPOINT)
+--------------------------------------------------
+* Action: Customer taps massive yellow mic button in React Native app, records 
+  12 seconds of urgent Urdu audio, and uploads to `/api/ingest`.
+* Payload:
+  {
+    "category_preset": "fauri_kaam",
+    "latitude": 31.5204,
+    "longitude": 74.3587
+  }
+* State Transition: Ingest node parses inputs, writes temporary .wav file, 
+  and sets graph state to "INGESTED". 
+* Routing Decision: Forward state directly to AGENT A.
+
+[STEP 2.2] AGENT A: MULTIMODAL DIAGNOSIS (GEMINI 1.5 FLASH)
+--------------------------------------------------
+* Node Triggered: `agent_a_multimodal_diagnosis`
+* Operation: Ingests raw audio and calls Gemini 1.5 Flash.
+* System Instructions / Prompt:
+  "You are Agent A, a high-trust Urdu-English translation and diagnosis engine 
+   for Pakistani blue-collar work. Analyze the provided audio. Translate it 
+   to English, identify the core trade required, determine emergency severity, 
+   and guess required hardware components. Output strictly in JSON format."
+* Gemini Output:
+  {
+    "transcription_urdu": "یار کچن کا پائپ پھٹ گیا ہے، پانی بہہ رہا ہے ہر طرف! جلدی کسی پلمبر کو بھیجو۔",
+    "transcription_english": "Friend, the kitchen pipe has burst, water is flowing everywhere! Send a plumber quickly.",
+    "detected_trade": "plumbing",
+    "severity": "CRITICAL",
+    "implied_materials": ["1/2 inch PVC pipe", "Teflon tape", "PVC adhesive joint"]
+  }
+* State Update:
+  - `state.transcription` = "Urdu: کچن کا پائپ پھٹ گیا ہے... / Eng: Kitchen pipe burst..."
+  - `state.diagnosis.primary_fault` = "Kitchen PVC pipe burst under high pressure."
+  - `state.diagnosis.required_skills` = ["plumbing", "pipe-soldering", "water-shutoff"]
+  - `state.diagnosis.severity` = "high"
+  - `state.diagnosis.estimated_material` = ["1/2 inch PVC pipe", "Teflon tape", "PVC coupler"]
+
+[STEP 2.3] AGENT B: REAL-TIME PRICING (ANTI-GOUGING ENGINE)
+--------------------------------------------------
+* Node Triggered: `agent_b_real_time_pricing`
+* Operation: Rasayi uses zero-commission billing. To protect low-literacy 
+  customers from gouging, Agent B queries local hardware market indices 
+  (e.g., Lahore Landa Bazaar hardware feed via a mock MCP server).
+* Calculation logic:
+  - Material base price (1/2" PVC pipe + tape + joint) = PKR 450
+  - Standard Emergency Plumber Base Wage = PKR 600
+  - Fuel/Geospatial distance surcharge (within 3km) = PKR 250
+  - Night/Emergency premium (15-min SLA) = PKR 200
+  - Base Estimate = PKR 1,500
+  - Maximum Anti-Gouging Budget (Cap at +20% buffer) = PKR 1,800
+* State Update:
+  - `state.pricing.estimated_hardware_cost_pkr` = 450
+  - `state.pricing.estimated_labor_cost_pkr` = 1050
+  - `state.pricing.maximum_budget_pkr` = 1500
+* Routing Decision: Forward state to AGENT C.
+
+[STEP 2.4] AGENT C: GEOSPATIAL NEGOTIATION BROKER (3KM GEOFENCE)
+--------------------------------------------------
+* Node Triggered: `agent_c_negotiation_broker`
+* Operation:
+  - Agent C scans the PostgreSQL spatial database (`ST_DWithin` query) using the 
+    customer's coordinate `[31.5204, 74.3587]` and a 3km geofence radius.
+  - Returns 3 nearby active, verified plumbers.
+  - Matches active worker registry:
+    1. Muhammad Asif (Ustad Plumber, smartphone user, distance 1.2km)
+    2. Tariq Mahmood (Mazdoor Plumber, feature-phone user, distance 2.1km)
+    3. Bilal Bhatti (Ustad Plumber, feature-phone user, distance 2.8km)
+* Routing Decision:
+  - For smartphone users (Muhammad Asif), send an instant rich-push notification 
+    containing Agent A's voice note.
+  - For feature-phone users (Tariq & Bilal), route state to AGENT D for IVR dialing.
+
+[STEP 2.5] AGENT D: FEATURE-PHONE EDGE (TWILIO DTMF INTERFACE)
+--------------------------------------------------
+* Node Triggered: `agent_d_feature_phone_edge`
+* Operation:
+  - Tariq Mahmood does not have a smartphone. Twilio is triggered to dial his number.
+  - Twilio initiates a call and dynamically reads the compiled TwiML:
+    "<Response>
+       <Speak language='ur-PK'>
+         السلام علیکم رسائی سے کال۔ فاؤنڈری کے کام کے لیے پلمبر کی ضرورت ہے۔ کچن کا پائپ پھٹ گیا ہے۔
+         آپ کا زیادہ سے زیادہ بجٹ پندرہ سو روپے مقرر ہے۔ کام قبول کرنے کے لیے ایک دبائیں۔ مسترد کرنے کے لیے دو دبائیں۔
+       </Speak>
+       <Gather numDigits='1' action='/api/twilio/dtmf' method='POST' timeout='10' />
+     </Response>"
+* Interaction: Tariq hears this, understands the flat PKR 1,500 budget, and presses 
+  '1' on his feature-phone keypad.
+* Callback Ingestion: `/api/twilio/dtmf` receives DTMF '1'. Agent D updates the job state.
+* State Update:
+  - `state.matching.matched_worker_id` = "worker_tariq_0912"
+  - `state.matching.negotiated_rate_pkr` = 1500
+  - `state.matching.status` = "accepted_by_worker"
+* Routing Decision: Match completed. Return final state payload to client.
+
+--------------------------------------------------------------------------------
+3. HANDLING UNSTRUCTURED URDU AUDIO & FALLBACK MECHANISMS
+--------------------------------------------------------------------------------
+
+What happens if the audio is extremely noisy (e.g., heavy rain, traffic, crying children), 
+or if Gemini 1.5 Flash fails to parse the Urdu dialect?
+
+FALLBACK PATHWAY 1: Low Confidence Transcription
+--------------------------------------------------
+* If the Gemini transcription output returns a confidence score below 0.65 or 
+  contains empty diagnosis parameters:
+  1. The state machine triggers `fallback_status.low_confidence_flag = true`.
+  2. The flow routes to a specialized fallback node: `agent_a_voice_note_fallback`.
+  3. Instead of parsing structured details, the system bundles the raw audio file 
+     directly, bypassing Agent B's pricing engine.
+  4. The raw audio is pushed directly to the nearest worker's phone (via standard WhatsApp
+     audio template or Twilio playback).
+  5. The worker is allowed to manually quote their rate ("Bid Mode"), switching the category 
+     temporarily from Fauri Kaam to Tasalli Ka Kaam (Bidding).
+
+FALLBACK PATHWAY 2: Geofence Expansion
+--------------------------------------------------
+* If no active plumbers are found within the 3km radius:
+  1. LangGraph detects `active_workers_in_fence.length == 0`.
+  2. Node `agent_c_expand_geofence` is triggered.
+  3. The search radius is expanded dynamically to 5km, then 8km.
+  4. If still no workers accept, Agent E (Autonomous Thekedar) is initiated to blast-call 
+     all registered plumbing service providers in the wider district.
+
+FALLBACK PATHWAY 3: Failed Payment Webhook Recovery
+--------------------------------------------------
+* If the customer's PKR 30 flat payment fails due to insufficient JazzCash balance:
+  1. The system doesn't block the emergency plumber's dispatch.
+  2. The system logs the fee as a negative balance (`wallet_balance: -30`) on the customer's 
+     profile.
+  3. Dispatch is completed immediately to ensure the plumber arrives within the 15-minute SLA.
+  4. The outstanding PKR 30 is auto-deducted on their next wallet top-up.
+
+================================================================================
+                       TRACE GENERATION COMPLETE [OK]
+================================================================================
